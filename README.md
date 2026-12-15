@@ -44,8 +44,37 @@
 - JPG、PNG 以外的圖片（例如 HEIC、WebP）會先轉成高品質 JPEG 再放入
 - 請用 Safari 或 Chrome 開啟；LINE 等 App 內建的瀏覽器可能無法下載檔案
 
+## 著作權聲明
+
+© 2026 rinnoyaya. All rights reserved.
+
+本工具的程式碼、介面設計與說明文字，著作權皆屬 rinnoyaya 所有。
+
+**歡迎做的事**
+
+- 免費使用本工具處理你自己的檔案，個人或工作用途都可以
+- 分享本工具的網址給其他人使用
+
+**未經同意請勿**
+
+- 複製、修改本工具的程式碼後，以自己的名義重新發布
+- 將本工具或其修改版本拿去販售、收費或用於商業營利
+- 移除或更改本著作權聲明
+
+如需轉載、改作或合作，請先與作者聯繫。
+
+**關於你處理的檔案**
+
+本工具不會上傳、保存或讀取你的任何檔案，所有處理都只在你自己的裝置上進行。你處理的檔案著作權仍屬原本的權利人所有，請只處理你有權使用的文件。
+
+**免責聲明**
+
+本工具免費提供，不保證完全沒有錯誤。重要文件請在匯出後自行確認內容，並保留原始檔案。因使用本工具造成的任何損失，作者不負賠償責任。
+
 ## 使用的開源套件
 
-- [pdf.js](https://mozilla.github.io/pdf.js/)：顯示頁面縮圖
-- [pdf-lib](https://pdf-lib.js.org/)：合併與輸出 PDF
-- [SortableJS](https://sortablejs.github.io/Sortable/)：拖曳排序
+本工具使用了以下開源套件，它們各自的著作權屬於原作者，依照各自的授權條款使用，不包含在上面的著作權聲明範圍內：
+
+- [pdf.js](https://github.com/mozilla/pdf.js)：顯示頁面縮圖，© Mozilla，Apache License 2.0
+- [pdf-lib](https://github.com/Hopding/pdf-lib)：合併與輸出 PDF，© Andrew Dillon，MIT License
+- [SortableJS](https://github.com/SortableJS/Sortable)：拖曳排序，© SortableJS 團隊，MIT License
