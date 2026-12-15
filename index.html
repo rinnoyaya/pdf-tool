@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF 合併與頁面編輯</title>
+<meta name="claude:search" content="A free in-browser PDF tool for merging several PDF files and editing their pages. Drop in PDFs or images, then drag page thumbnails to reorder, rotate, duplicate or delete pages, select page ranges, and export a new PDF. Works like a simple PDF merger, page organizer or splitter, with nothing uploaded to a server.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e8eeef);--mut:light-dark(#5b636a,#97a4a8);--line:light-dark(#dde2e5,#24343b);--card:light-dark(#f2f5f6,#14232a);--acc:light-dark(#0b5d63,#4fb8bf);--on:light-dark(#fff,#04292c);--soft:light-dark(#e3f0f0,#123438);--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button,input{font:inherit;color:inherit}
+button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);padding:28px 0 20px}
+h1{font:700 clamp(32px,6vw,48px)/1.05 "Noto Serif TC",serif;margin:0 0 8px}
+header p{margin:0;color:var(--mut);max-width:60ch}
+</style>
+<header><div class="wrap">
+  <h1>PDF 合併・頁面編輯</h1>
+  <p>放進幾個 PDF（或圖片），拖曳縮圖排順序、旋轉、複製、刪除，再匯出成一個新的 PDF。全部在你的瀏覽器裡處理，檔案不會上傳到任何地方。</p>
+</div></header>
+
+<style>
+.add{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;padding:20px 0}
+@media(max-width:760px){.add{grid-template-columns:minmax(0,1fr)}}
+.drop{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;min-height:150px;padding:20px;border:2px dashed var(--acc);border-radius:14px;background:var(--soft);text-align:center;cursor:pointer}
+.drop b{font-size:19px}.drop span{color:var(--mut);font-size:14px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop.over{background:var(--acc);color:var(--on)}.drop.over span{color:inherit}
+.side{display:flex;flex-direction:column;gap:10px}
+.side label{font-size:14px;color:var(--mut)}
+.fname{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.fname input{flex:1;border:0;background:none;padding:10px 12px;font-size:16px;outline:none}
+.fname span{padding:0 12px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.chips li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:99px;font-size:14px}
+.chips i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.chips em{font-style:normal;color:var(--mut)}
+.chips span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch}
+.chips button{min-height:30px;width:30px;padding:0;border:0;border-radius:50%}
+.chips button svg{width:14px;height:14px}
+.ghostbtn{align-self:flex-start;border-style:dashed;font-size:14px}
+</style>
+<section class="wrap add">
+  <label class="drop" id="drop">
+    <input type="file" id="pick" multiple accept=".pdf,application/pdf,image/*">
+    <b>點這裡選檔，或把檔案拖進來</b>
+    <span>可一次選多個 PDF，也能加入 JPG / PNG 圖片（每張變成一頁）</span>
+  </label>
+  <div class="side">
+    <label for="name">匯出檔名</label>
+    <div class="fname"><input id="name" value="合併文件" autocomplete="off"><span>.pdf</span></div>
+    <ul class="chips" id="chips"></ul>
+    <button class="ghostbtn" id="sample">還沒有檔案？載入範例試試</button>
+  </div>
+</section>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-block:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:10px}
+#count{font-weight:600;margin-inline-end:auto}
+#count small{font-weight:400;color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0 4px;align-items:center}
+.tools .sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.range{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.range input{width:9.5em;border:0;background:none;padding:0 10px;font-size:16px;outline:none}
+.range button{border:0;border-inline-start:1px solid var(--line);border-radius:0}
+.danger{color:var(--red)}
+#st{min-height:24px;color:var(--acc);font-size:14px;font-weight:600}
+</style>
+<div class="bar"><div class="wrap">
+  <div id="count">尚未加入檔案</div>
+  <button id="undo" title="Ctrl+Z"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg> 復原</button>
+  <button id="expSel">匯出選取頁</button>
+  <button class="pri" id="expAll">匯出 PDF</button>
+</div></div>
+
+<section class="wrap">
+  <div class="tools">
+    <button id="all">全選</button>
+    <button id="none">取消選取</button>
+    <div class="range"><input id="rng" placeholder="例：1-3, 6, 9-" inputmode="text" aria-label="依頁碼選取"><button id="rngGo">選取</button></div>
+    <span class="sep"></span>
+    <button data-b="l"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.6 10a8 8 0 1 1 1.6 7"/></svg> 左轉</button>
+    <button data-b="r"><svg viewBox="0 0 24 24"><path d="M20 4v6h-6M19.4 10a8 8 0 1 0-1.6 7"/></svg> 右轉</button>
+    <button data-b="top">移到最前</button>
+    <button data-b="end">移到最後</button>
+    <button data-b="dup">複製</button>
+    <button data-b="del" class="danger">刪除選取</button>
+    <span class="sep"></span>
+    <button id="rev">整份反轉順序</button>
+    <button id="clear" class="danger">全部清空</button>
+  </div>
+  <div id="st" role="status"></div>
+</section>
+
+<style>
+#grid{list-style:none;margin:0;padding:6px 0 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}
+.pg{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s}
+.pg.sel{outline:3px solid var(--acc);border-color:var(--acc)}
+.pg.sel::after{content:"✓";position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center;font-size:14px;font-weight:700}
+.th{aspect-ratio:3/4;border-radius:8px;background:var(--card);display:grid;place-items:center;overflow:hidden;padding:8px}
+.th img{max-width:100%;max-height:100%;box-shadow:0 1px 4px rgb(0 0 0/.18);background:#fff;transition:transform .2s}
+.th.wait img{display:none}
+.th.wait::before{content:"";width:44%;aspect-ratio:3/4;border-radius:4px;background:var(--line);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+.meta{display:flex;align-items:baseline;gap:6px;margin:6px 2px 4px;font-size:13px;color:var(--mut)}
+.meta b{font-size:17px;color:var(--ink)}
+.meta i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;align-self:center}
+.meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.acts button{min-height:36px;padding:0;border-color:transparent;background:var(--card)}
+.acts button:last-child{color:var(--red)}
+.ghost{opacity:.35}
+.empty{grid-column:1/-1;padding:48px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.hint{font-size:13px;color:var(--mut);padding-bottom:8px}
+</style>
+<section class="wrap">
+  <div class="hint">點縮圖＝選取（Shift 可連選）；按住拖曳＝調整順序。手機上請長按一下再拖。</div>
+  <ul id="grid"></ul>
+</section>
+
+<style>
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:15px;transition:.2s;max-width:calc(100vw - 32px);z-index:9}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="toast" role="alert"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const CDN='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.worker.min.js';
+const COLORS=['#0b5d63','#c2410c','#7c3aed','#0369a1','#a16207','#be185d','#15803d','#64748b'];
+const I={
+  l:'<svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.6 10a8 8 0 1 1 1.6 7"/></svg>',
+  r:'<svg viewBox="0 0 24 24"><path d="M20 4v6h-6M19.4 10a8 8 0 1 0-1.6 7"/></svg>',
+  d:'<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+let files=[],pages=[],hist=[],uid=0,last=null,busy=false;
+const thumbs=new Map();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmap=()=>new Map(files.map(f=>[f.id,f]));
+
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+function status(m){$('#st').textContent=m}
+function snap(){hist.push(JSON.stringify(pages));if(hist.length>60)hist.shift();$('#undo').disabled=false}
+function undo(){if(!hist.length)return;pages=JSON.parse(hist.pop());render();toast('已復原')}
+
+async function loadImg(f){
+  const url=URL.createObjectURL(f);
+  const im=new Image();im.src=url;await im.decode();
+  let type=f.type,bytes;
+  if(type==='image/jpeg'||type==='image/png')bytes=await f.arrayBuffer();
+  else{
+    const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+    c.getContext('2d').drawImage(im,0,0);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+    bytes=await b.arrayBuffer();type='image/jpeg';
+  }
+  return{bytes,type,url,w:im.naturalWidth,h:im.naturalHeight};
+}
+
+async function addFiles(list){
+  const arr=[...list].filter(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)||f.type.startsWith('image/'));
+  if(!arr.length){toast('請選擇 PDF 或圖片檔');return}
+  snap();
+  let added=0;
+  for(const [n,f] of arr.entries()){
+    status(`讀取中 ${n+1}/${arr.length}：${f.name}`);
+    const id=++uid,color=COLORS[files.length%COLORS.length];
+    try{
+      if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){
+        const buf=await f.arrayBuffer();
+        const doc=await pdfjsLib.getDocument({data:buf.slice(0),cMapUrl:CDN+'cmaps/',cMapPacked:true,standardFontDataUrl:CDN+'standard_fonts/'}).promise;
+        files.push({id,name:f.name,color,kind:'pdf',buf,doc,n:doc.numPages});
+        for(let p=0;p<doc.numPages;p++)pages.push({id:++uid,fid:id,i:p,r:0});
+      }else{
+        const m=await loadImg(f);
+        files.push({id,name:f.name,color,kind:'img',...m,n:1});
+        thumbs.set(id+':0',m.url);
+        pages.push({id:++uid,fid:id,i:0,r:0});
+      }
+      added++;
+    }catch(e){
+      toast(`「${f.name}」無法讀取${e&&e.name==='PasswordException'?'（這個檔案有密碼保護）':''}`);
+    }
+  }
+  if(!added)hist.pop();
+  status('');render();queueThumbs();
+}
+
+function nextJob(){for(const f of files)if(f.kind==='pdf')for(let p=0;p<f.n;p++)if(!thumbs.has(f.id+':'+p))return[f,p];return null}
+async function queueThumbs(){
+  if(busy)return;busy=true;let job;
+  while(job=nextJob()){
+    const [f,p]=job,k=f.id+':'+p;
+    try{
+      const pg=await f.doc.getPage(p+1);
+      const v0=pg.getViewport({scale:1});
+      const vp=pg.getViewport({scale:Math.min(3,360/Math.max(v0.width,v0.height))});
+      const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+      const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:ctx,viewport:vp}).promise;
+      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+      thumbs.set(k,URL.createObjectURL(b));
+    }catch(e){thumbs.set(k,'')}
+    for(const im of document.querySelectorAll(`img[data-k="${k}"]`)){if(thumbs.get(k))im.src=thumbs.get(k);im.parentElement.classList.remove('wait')}
+  }
+  busy=false;
+}
+
+function tf(r){return`transform:rotate(${r}deg)${r%180?' scale(.74)':''}`}
+function render(){
+  const fm=fmap();
+  $('#grid').innerHTML=pages.length?pages.map((p,n)=>{
+    const f=fm.get(p.fid),k=p.fid+':'+p.i,t=thumbs.get(k);
+    return`<li class="pg${p.sel?' sel':''}" data-id="${p.id}" style="--c:${f.color}">
+<div class="th${thumbs.has(k)?'':' wait'}"><img data-k="${k}" alt="第 ${n+1} 頁"${t?` src="${t}"`:''} style="${tf(p.r)}" draggable="false"></div>
+<div class="meta"><b>${n+1}</b><i></i><span>${esc(f.name.replace(/\.[^.]+$/,''))} · 第${p.i+1}頁</span></div>
+<div class="acts"><button data-a="l" aria-label="向左旋轉">${I.l}</button><button data-a="r" aria-label="向右旋轉">${I.r}</button><button data-a="d" aria-label="複製這頁">${I.d}</button><button data-a="x" aria-label="刪除這頁">${I.x}</button></div></li>`}).join('')
+    :'<li class="empty">頁面會排在這裡。先在上方加入 PDF 檔吧。</li>';
+  const cnt=new Map();for(const p of pages)cnt.set(p.fid,(cnt.get(p.fid)||0)+1);
+  $('#chips').innerHTML=files.filter(f=>cnt.has(f.id)).map(f=>`<li style="--c:${f.color}"><i></i><span title="${esc(f.name)}">${esc(f.name)}</span><em>${cnt.get(f.id)} 頁</em><button data-f="${f.id}" aria-label="移除這個檔案的所有頁面">${I.x}</button></li>`).join('');
+  counts();
+}
+function counts(){
+  const s=pages.filter(p=>p.sel).length;
+  $('#count').innerHTML=pages.length?`共 ${pages.length} 頁 <small>· 已選 ${s} 頁</small>`:'尚未加入檔案';
+  for(const b of document.querySelectorAll('[data-b]'))b.disabled=!s;
+  $('#expSel').disabled=!s;$('#expAll').disabled=$('#all').disabled=$('#rev').disabled=$('#clear').disabled=!pages.length;
+  $('#none').disabled=!s;$('#undo').disabled=!hist.length;
+}
+
+$('#grid').addEventListener('click',e=>{
+  const li=e.target.closest('li.pg');if(!li)return;
+  const idx=pages.findIndex(x=>x.id==li.dataset.id),p=pages[idx];
+  const b=e.target.closest('button');
+  if(b){
+    snap();const a=b.dataset.a;
+    if(a==='l')p.r=(p.r+270)%360;
+    else if(a==='r')p.r=(p.r+90)%360;
+    else if(a==='d')pages.splice(idx+1,0,{...p,id:++uid,sel:false});
+    else pages.splice(idx,1);
+    if(a==='l'||a==='r'){li.querySelector('img').style.cssText=tf(p.r);return}
+    render();return;
+  }
+  if(e.shiftKey&&last!=null){
+    const a=pages.findIndex(x=>x.id===last);
+    if(a>-1){const[s,t]=a<idx?[a,idx]:[idx,a];for(let i=s;i<=t;i++)pages[i].sel=true;render();return}
+  }
+  p.sel=!p.sel;last=p.id;li.classList.toggle('sel',p.sel);counts();
+});
+
+new Sortable($('#grid'),{animation:150,delay:200,delayOnTouchOnly:true,filter:'button,.empty',preventOnFilter:false,ghostClass:'ghost',
+  onEnd(){
+    const ids=[...$('#grid').children].map(li=>+li.dataset.id);
+    if(ids.join()===pages.map(p=>p.id).join())return;
+    snap();const m=new Map(pages.map(p=>[p.id,p]));pages=ids.map(i=>m.get(i));render();
+  }});
+
+$('#chips').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  snap();pages=pages.filter(p=>p.fid!=b.dataset.f);render();toast('已移除該檔案的頁面（可復原）');
+});
+
+function bulk(kind){
+  const sel=pages.filter(p=>p.sel);if(!sel.length)return;snap();
+  if(kind==='l'||kind==='r')sel.forEach(p=>p.r=(p.r+(kind==='l'?270:90))%360);
+  else if(kind==='del')pages=pages.filter(p=>!p.sel);
+  else if(kind==='top')pages=[...sel,...pages.filter(p=>!p.sel)];
+  else if(kind==='end')pages=[...pages.filter(p=>!p.sel),...sel];
+  else if(kind==='dup'){const out=[];for(const p of pages){out.push(p);if(p.sel)out.push({...p,id:++uid,sel:false})}pages=out}
+  render();
+}
+for(const b of document.querySelectorAll('[data-b]'))b.addEventListener('click',()=>bulk(b.dataset.b));
+$('#all').addEventListener('click',()=>{pages.forEach(p=>p.sel=true);render()});
+$('#none').addEventListener('click',()=>{pages.forEach(p=>p.sel=false);render()});
+$('#rev').addEventListener('click',()=>{snap();pages.reverse();render()});
+$('#clear').addEventListener('click',()=>{snap();pages=[];render();toast('已清空（可按復原找回）')});
+$('#undo').addEventListener('click',undo);
+
+function applyRange(){
+  const v=$('#rng').value.replace(/[，、\s]+/g,',').replace(/[–—~～]/g,'-'),N=pages.length,set=new Set();
+  for(const part of v.split(',').filter(Boolean)){
+    const m=part.match(/^(\d*)-(\d*)$/);
+    if(m){const a=+m[1]||1,b=m[2]?+m[2]:N;for(let i=Math.max(1,a);i<=Math.min(N,b);i++)set.add(i)}
+    else if(/^\d+$/.test(part)&&+part>=1&&+part<=N)set.add(+part);
+  }
+  if(!set.size){toast('看不懂這個頁碼範圍，試試「1-3, 6, 9-」');return}
+  pages.forEach((p,i)=>p.sel=set.has(i+1));render();toast(`已選取 ${set.size} 頁`);
+}
+$('#rngGo').addEventListener('click',applyRange);
+$('#rng').addEventListener('keydown',e=>{if(e.key==='Enter')applyRange()});
+
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input'))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}
+  else if(e.key==='Delete'||e.key==='Backspace'){if(pages.some(p=>p.sel)){e.preventDefault();bulk('del')}}
+});
+
+const drop=$('#drop');
+$('#pick').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+document.addEventListener('dragover',e=>{if(hasFiles(e)){e.preventDefault();drop.classList.add('over')}});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.remove('over')});
+document.addEventListener('drop',e=>{if(hasFiles(e)){e.preventDefault();drop.classList.remove('over');addFiles(e.dataTransfer.files)}});
+
+async function saveFile(bytes,name){
+  const blob=new Blob([bytes],{type:'application/pdf'});
+  if(window.claude&&claude.use){
+    const d=await claude.use('downloads');
+    if(!d){toast('這個檢視無法下載檔案，請到 claude.ai 開啟此頁');return}
+    try{await d.save({filename:name,data:blob});toast('已匯出 '+name)}
+    catch(e){toast(e&&e.code==='declined'?'已取消下載':'下載失敗：'+(e&&e.message||'請再試一次'))}
+  }else{
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('已匯出 '+name);
+  }
+}
+
+async function exportPdf(onlySel){
+  const list=onlySel?pages.filter(p=>p.sel):pages;if(!list.length)return;
+  const{PDFDocument,degrees}=PDFLib,fm=fmap();
+  const btns=[$('#expAll'),$('#expSel')];btns.forEach(b=>b.disabled=true);
+  try{
+    const out=await PDFDocument.create(),src=new Map(),imgs=new Map();let enc=false;
+    for(const [n,p] of list.entries()){
+      if(n%5===0)status(`產生 PDF 中… ${n+1}/${list.length}`);
+      const f=fm.get(p.fid);
+      if(f.kind==='pdf'){
+        let d=src.get(f.id);
+        if(!d){d=await PDFDocument.load(f.buf,{ignoreEncryption:true});if(d.isEncrypted)enc=true;src.set(f.id,d)}
+        const[pg]=await out.copyPages(d,[p.i]);out.addPage(pg);
+        if(p.r)pg.setRotation(degrees((pg.getRotation().angle+p.r)%360));
+      }else{
+        let im=imgs.get(f.id);
+        if(!im){im=f.type==='image/png'?await out.embedPng(f.bytes):await out.embedJpg(f.bytes);imgs.set(f.id,im)}
+        const w=f.w*.75,h=f.h*.75,pg=out.addPage([w,h]);
+        pg.drawImage(im,{x:0,y:0,width:w,height:h});
+        if(p.r)pg.setRotation(degrees(p.r));
+      }
+    }
+    status('打包檔案中…');
+    const bytes=await out.save();
+    const base=($('#name').value.trim()||'合併文件').replace(/[\\/:*?"<>|#&']/g,'').replace(/\.pdf$/i,'');
+    status('');
+    await saveFile(bytes,(onlySel?base+'_選取頁':base)+'.pdf');
+    if(enc)toast('注意：有檔案帶有加密，輸出結果可能無法正常開啟');
+  }catch(e){status('');toast('匯出失敗：'+(e&&e.message||e))}
+  counts();
+}
+$('#expAll').addEventListener('click',()=>exportPdf(false));
+$('#expSel').addEventListener('click',()=>exportPdf(true));
+
+$('#sample').addEventListener('click',async()=>{
+  const{PDFDocument,StandardFonts,rgb}=PDFLib;
+  const mk=async(label,n,col)=>{
+    const d=await PDFDocument.create(),font=await d.embedFont(StandardFonts.HelveticaBold);
+    for(let i=1;i<=n;i++){
+      const pg=d.addPage([595,842]);
+      pg.drawRectangle({x:0,y:642,width:595,height:200,color:col});
+      pg.drawText(`${label}`,{x:48,y:720,size:56,font,color:rgb(1,1,1)});
+      pg.drawText(`Page ${i}`,{x:48,y:420,size:96,font,color:col});
+    }
+    return new File([await d.save()],`Sample-${label}.pdf`,{type:'application/pdf'});
+  };
+  await addFiles([await mk('A',3,rgb(.04,.36,.39)),await mk('B',2,rgb(.76,.25,.05))]);
+  toast('範例已載入，試著拖曳或旋轉看看');
+});
+
+render();
+}
+</script>
+</body>
+</html>
